@@ -1,0 +1,135 @@
+{
+  "source": "synthetic_demo",
+  "request": "Engineer, Texas",
+  "parsed_request": {
+    "role": "Senior Software Engineer",
+    "location": "Austin, TX",
+    "country_code": "us",
+    "seniority": "Senior",
+    "work_mode": "hybrid",
+    "currency": "USD"
+  },
+  "run_notes": {
+    "questions_asked": [
+      "Which engineering specialty and seniority should we target?",
+      "Which Texas metro or remote market should we search?"
+    ],
+    "user_answers": "Senior Software Engineer in Austin, TX, hybrid or remote",
+    "raw_postings_fetched": 72,
+    "postings_analyzed": 9,
+    "retries_used": 2,
+    "assumptions": [
+      "Synthetic demo. The employers, postings, skills and salary figures are fictional and illustrate the workflow.",
+      "Requested work mode: hybrid. Adzuna results may omit work-mode details.",
+      "Retry 1: 9 relevant postings before searching Senior Software Engineer, Senior Software Developer, Software Developer in Austin over 60 days.",
+      "Retry 2: 9 relevant postings before searching Senior Software Engineer, Senior Software Developer, Software Developer in country-wide over 90 days.",
+      "The relevant posting sample is below the search threshold. Treat market conclusions as directional.",
+      "The synthesis model was unavailable. Used the deterministic evidence brief."
+    ],
+    "api_errors": []
+  },
+  "search_plan": {
+    "title_variants": [
+      "Senior Software Engineer",
+      "Senior Software Developer",
+      "Software Developer"
+    ],
+    "location_query": "",
+    "country_code": "us",
+    "max_days_old": 90,
+    "target_postings": 100,
+    "rationale": "Retry 2: 9 relevant postings before searching Senior Software Engineer, Senior Software Developer, Software Developer in country-wide over 90 days."
+  },
+  "aggregated_metrics": {
+    "total_postings": 9,
+    "posted_last_7_days": 7,
+    "posted_last_14_days": 9,
+    "posted_last_30_days": 9,
+    "posted_older_than_30_days": 0,
+    "unknown_recency_count": 0,
+    "top_employers": [
+      {
+        "company": "Fictional Employer 1",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 2",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 3",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 4",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 5",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 6",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 7",
+        "count": 1,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 8",
+        "count": 1,
+        "share_pct": 11.1
+      }
+    ],
+    "distinct_employer_count": 9,
+    "undisclosed_employer_count": 0,
+    "currency": "USD",
+    "disclosed_count": 5,
+    "predicted_salary_count": 2,
+    "disclosure_rate_pct": 55.6,
+    "pay_status": "sufficient_data",
+    "p25": 120000.0,
+    "median": 123000.0,
+    "p75": 129000.0,
+    "min_salary": 117000.0,
+    "max_salary": 132000.0,
+    "top_skills": [
+      {
+        "skill": "PostgreSQL",
+        "count": 9,
+        "share_pct": 100.0
+      },
+      {
+        "skill": "Python",
+        "count": 9,
+        "share_pct": 100.0
+      },
+      {
+        "skill": "AWS",
+        "count": 5,
+        "share_pct": 55.6
+      },
+      {
+        "skill": "Docker",
+        "count": 4,
+        "share_pct": 44.4
+      }
+    ],
+    "postings_with_skills": 9,
+    "confidence_ceilings": {
+      "demand": "Low",
+      "skills": "Low",
+      "compensation": "Medium",
+      "market_dynamics": "Low"
+    },
+    "assumptions": []
+  }
+}

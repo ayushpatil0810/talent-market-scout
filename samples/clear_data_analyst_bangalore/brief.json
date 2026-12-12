@@ -1,0 +1,50 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore, India",
+  "currency": "INR",
+  "summary": "This search provides a directional view of hiring activity in the requested market. The evidence reflects the postings available to this search.",
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "Analyzed 18 relevant postings, including 7 posted in the last 7 days.",
+      "confidence": "Medium",
+      "evidence_count": 18
+    },
+    {
+      "category": "compensation",
+      "finding": "12 postings contributed usable employer-disclosed pay (66.7%). Median annual pay was INR 910,000.",
+      "confidence": "Medium",
+      "evidence_count": 12
+    },
+    {
+      "category": "skills",
+      "finding": "Python led the extracted skills with 18 postings.",
+      "confidence": "Medium",
+      "evidence_count": 18
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Data Analyst",
+    "salary_band": "INR 775,000 to INR 1,007,500 annually",
+    "top_skills_to_lead_with": [
+      "Python",
+      "SQL",
+      "Power BI",
+      "Tableau"
+    ]
+  },
+  "hiring_outlook": "Favourable",
+  "hiring_outlook_reason": "Observed posting demand appears limited in this sample.",
+  "run_notes": {
+    "questions_asked": [],
+    "user_answers": null,
+    "raw_postings_fetched": 36,
+    "postings_analyzed": 18,
+    "retries_used": 0,
+    "assumptions": [
+      "Synthetic demo. The employers, postings, skills and salary figures are fictional and illustrate the workflow.",
+      "The synthesis model was unavailable. Used the deterministic evidence brief."
+    ],
+    "api_errors": []
+  }
+}

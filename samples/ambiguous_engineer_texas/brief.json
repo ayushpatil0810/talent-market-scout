@@ -1,0 +1,57 @@
+{
+  "role": "Senior Software Engineer",
+  "location": "Austin, TX",
+  "currency": "USD",
+  "summary": "This search provides a directional view of hiring activity in the requested market. The evidence reflects the postings available to this search.",
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "Analyzed 9 relevant postings, including 7 posted in the last 7 days.",
+      "confidence": "Low",
+      "evidence_count": 9
+    },
+    {
+      "category": "compensation",
+      "finding": "5 postings contributed usable employer-disclosed pay (55.6%). Median annual pay was USD 123,000.",
+      "confidence": "Medium",
+      "evidence_count": 5
+    },
+    {
+      "category": "skills",
+      "finding": "PostgreSQL led the extracted skills with 9 postings.",
+      "confidence": "Low",
+      "evidence_count": 9
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Senior Software Engineer",
+    "salary_band": "USD 120,000 to USD 129,000 annually",
+    "top_skills_to_lead_with": [
+      "PostgreSQL",
+      "Python",
+      "AWS",
+      "Docker"
+    ]
+  },
+  "hiring_outlook": "Favourable",
+  "hiring_outlook_reason": "Observed posting demand appears limited in this sample.",
+  "run_notes": {
+    "questions_asked": [
+      "Which engineering specialty and seniority should we target?",
+      "Which Texas metro or remote market should we search?"
+    ],
+    "user_answers": "Senior Software Engineer in Austin, TX, hybrid or remote",
+    "raw_postings_fetched": 72,
+    "postings_analyzed": 9,
+    "retries_used": 2,
+    "assumptions": [
+      "Synthetic demo. The employers, postings, skills and salary figures are fictional and illustrate the workflow.",
+      "Requested work mode: hybrid. Adzuna results may omit work-mode details.",
+      "Retry 1: 9 relevant postings before searching Senior Software Engineer, Senior Software Developer, Software Developer in Austin over 60 days.",
+      "Retry 2: 9 relevant postings before searching Senior Software Engineer, Senior Software Developer, Software Developer in country-wide over 90 days.",
+      "The relevant posting sample is below the search threshold. Treat market conclusions as directional.",
+      "The synthesis model was unavailable. Used the deterministic evidence brief."
+    ],
+    "api_errors": []
+  }
+}

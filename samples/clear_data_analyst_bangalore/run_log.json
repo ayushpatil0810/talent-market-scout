@@ -1,0 +1,127 @@
+{
+  "source": "synthetic_demo",
+  "request": "Data Analyst, Bangalore",
+  "parsed_request": {
+    "role": "Data Analyst",
+    "location": "Bangalore, India",
+    "country_code": "in",
+    "seniority": null,
+    "work_mode": "any",
+    "currency": "INR"
+  },
+  "run_notes": {
+    "questions_asked": [],
+    "user_answers": null,
+    "raw_postings_fetched": 36,
+    "postings_analyzed": 18,
+    "retries_used": 0,
+    "assumptions": [
+      "Synthetic demo. The employers, postings, skills and salary figures are fictional and illustrate the workflow.",
+      "The synthesis model was unavailable. Used the deterministic evidence brief."
+    ],
+    "api_errors": []
+  },
+  "search_plan": {
+    "title_variants": [
+      "Data Analyst",
+      "BI Analyst"
+    ],
+    "location_query": "Bangalore",
+    "country_code": "in",
+    "max_days_old": 30,
+    "target_postings": 100,
+    "rationale": "Sample the primary title and a close market synonym."
+  },
+  "aggregated_metrics": {
+    "total_postings": 18,
+    "posted_last_7_days": 7,
+    "posted_last_14_days": 14,
+    "posted_last_30_days": 18,
+    "posted_older_than_30_days": 0,
+    "unknown_recency_count": 0,
+    "top_employers": [
+      {
+        "company": "Fictional Employer 1",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 2",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 3",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 4",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 5",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 6",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 7",
+        "count": 2,
+        "share_pct": 11.1
+      },
+      {
+        "company": "Fictional Employer 8",
+        "count": 2,
+        "share_pct": 11.1
+      }
+    ],
+    "distinct_employer_count": 10,
+    "undisclosed_employer_count": 0,
+    "currency": "INR",
+    "disclosed_count": 12,
+    "predicted_salary_count": 2,
+    "disclosure_rate_pct": 66.7,
+    "pay_status": "sufficient_data",
+    "p25": 775000.0,
+    "median": 910000.0,
+    "p75": 1007500.0,
+    "min_salary": 670000.0,
+    "max_salary": 1120000.0,
+    "top_skills": [
+      {
+        "skill": "Python",
+        "count": 18,
+        "share_pct": 100.0
+      },
+      {
+        "skill": "SQL",
+        "count": 18,
+        "share_pct": 100.0
+      },
+      {
+        "skill": "Power BI",
+        "count": 9,
+        "share_pct": 50.0
+      },
+      {
+        "skill": "Tableau",
+        "count": 9,
+        "share_pct": 50.0
+      }
+    ],
+    "postings_with_skills": 18,
+    "confidence_ceilings": {
+      "demand": "Medium",
+      "skills": "Medium",
+      "compensation": "Medium",
+      "market_dynamics": "Medium"
+    },
+    "assumptions": []
+  }
+}
