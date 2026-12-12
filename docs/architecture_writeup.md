@@ -10,7 +10,7 @@ Python computes posting counts, recency, employer and skill shares, annualized s
 
 ## Human-in-the-Loop
 
-For an ambiguous request, `interrupt()` sends one to three questions and the parsed fields to the client. The CLI or Streamlit resumes with `Command(resume=...)` on the original `thread_id`. The SQLite checkpointer allows a fresh graph instance to reopen that state. Refinement records assumptions for vague replies, such as defaulting an unspecified engineer role to software engineering, and moves forward after one clarification. The run notes preserve the questions and the answer. Search plan approval uses a second checkpoint and accepts edits to titles, location, and maximum posting age. The optional auto-approval flag bypasses that pause. A separate SQLite-backed Store retains explicitly chosen currency and work mode for later runs, including runs with different thread IDs.
+For an ambiguous request, `interrupt()` sends one to three questions and the parsed fields to the client. Both the CLI and FastAPI resume with `Command(resume=...)` on the original `thread_id`. FastAPI holds one compiled graph with the SQLite checkpointer and Store for its lifespan and runs blocking calls in a threadpool. React reads the saved thread from browser session storage and restores its checkpoint through the API after a refresh. Refinement records assumptions for vague replies and moves forward after one clarification. The run notes preserve the questions and the answer. Search plan approval uses a second checkpoint and accepts edits to titles, location, and maximum posting age. The optional auto-approval flag bypasses that pause. The Store retains explicitly chosen currency and work mode across threads.
 
 ## Failure Modes (Be Honest)
 

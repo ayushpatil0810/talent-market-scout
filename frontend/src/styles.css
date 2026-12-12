@@ -1,0 +1,117 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f7f8f5;
+  --color-panel: #f0f3ee;
+  --color-line: #dbe3db;
+  --color-ink: #192b24;
+  --color-muted: #53645c;
+  --color-accent: #175e46;
+  --color-accent-hover: #104b37;
+  --color-select: #e6f1e9;
+  --color-error: #8c3029;
+}
+
+@layer base {
+  body { @apply bg-canvas font-sans text-ink antialiased; }
+  ::selection { @apply bg-select text-ink; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+  button:not(:disabled), summary { cursor: pointer; }
+  button:disabled, input:disabled, textarea:disabled { cursor: default; }
+  svg { flex-shrink: 0; }
+}
+
+@layer components {
+  .shell { @apply mx-auto w-full max-w-[82rem] px-4 sm:px-8 lg:px-10; }
+  .app-header { @apply border-b border-line bg-white; }
+  .brand-mark { @apply grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-white; }
+  .brand-mark svg { @apply size-5; }
+  .brand-name { @apply text-sm leading-tight font-semibold tracking-tight sm:text-base; }
+  .workspace { @apply grid items-start gap-5 py-5 lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-10 lg:py-9; }
+  .settings-panel { @apply rounded-2xl border border-line bg-panel p-4 sm:p-5; }
+  .settings-panel h2 { @apply text-sm font-semibold; }
+  .toggle-row { @apply mt-5 flex items-center justify-between gap-3 border-t border-line pt-4; }
+  .switch {
+    @apply relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full border border-[#85978b] bg-[#d8e1d9] transition-colors;
+  }
+  .switch::after {
+    @apply absolute top-[3px] left-[3px] size-4 rounded-full border border-[#a4b3a7] bg-white transition-transform;
+    content: '';
+  }
+  .switch:checked { @apply border-accent bg-accent; }
+  .switch:checked::after { @apply translate-x-5 border-white; }
+  .switch:disabled { @apply cursor-default opacity-70; }
+  .preset { @apply flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-left text-sm transition-colors; }
+  .preset:not(:disabled):hover { @apply bg-white; }
+  .preset:disabled { @apply opacity-65; }
+  .preset svg { @apply size-4 text-muted; }
+  .progress { @apply mb-6 flex flex-wrap items-center gap-1 text-[0.8125rem] lg:mb-8; }
+  .progress li { @apply flex min-w-0 items-center gap-1; }
+  .progress span { @apply inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-muted; }
+  .progress span[aria-current='step'] { @apply bg-select font-semibold text-accent; }
+  .progress svg { @apply size-3.5; }
+  .progress-separator { @apply text-[#66796c]; }
+  .workflow-heading { @apply mb-6; }
+  .workflow-heading h1 { @apply text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] sm:text-[2.25rem]; }
+  .workflow-heading p { @apply mt-2 max-w-[64ch] text-sm leading-relaxed text-muted sm:text-base; }
+  .brief-heading { @apply flex flex-wrap items-end justify-between gap-4; }
+  .surface { @apply min-w-0 rounded-2xl border border-line bg-white; }
+  .surface-body { @apply p-5 sm:p-6; }
+  .field-label { @apply block text-sm font-semibold text-ink; }
+  .field { @apply min-h-10 rounded-lg border border-[#b8c6bb] bg-white px-3 py-2.5 text-sm text-ink caret-accent transition-colors; }
+  .field::placeholder { @apply text-muted; }
+  .field:hover:not(:disabled) { @apply border-muted; }
+  .field:disabled { @apply bg-canvas; }
+  .field[aria-invalid='true'] { @apply border-error; }
+  textarea.field { @apply block resize-y; }
+  .form-actions { @apply flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-line bg-[#fafbf9] px-5 py-4 sm:px-6; }
+  .button { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-sm leading-tight font-semibold transition-colors; }
+  .button svg { @apply size-4; }
+  .button:disabled { @apply opacity-60; }
+  .button-primary { @apply border-accent bg-accent text-white; }
+  .button-primary:not(:disabled):hover { @apply border-accent-hover bg-accent-hover; }
+  .button-secondary { @apply border-[#c7d1c8] bg-white text-ink; }
+  .button-secondary:not(:disabled):hover { @apply border-[#94aa9b] bg-panel; }
+  .clarification-questions { @apply list-decimal space-y-2 bg-panel px-5 py-4 pl-10 text-sm leading-relaxed; border-radius: 0.75rem; }
+  .clarification-questions li::marker { @apply font-semibold text-accent; }
+  .error-banner { @apply mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-[#e1beb6] bg-[#fff5f2] p-4 text-sm text-error; }
+  .error-banner svg, .restore svg { @apply size-4; }
+  .restore { @apply flex items-center gap-3 p-6 text-sm text-muted; }
+  .spin { @apply animate-spin motion-reduce:animate-none; }
+
+  .kpi-strip { @apply mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4; }
+  .metric { @apply min-w-0 bg-white p-4 sm:p-5; }
+  .metric dt { @apply text-sm text-muted; }
+  .metric dd { @apply mt-2 flex min-h-7 items-center text-lg leading-tight font-semibold wrap-anywhere tabular-nums; }
+  .outlook { @apply inline-flex rounded-full px-2.5 py-1 text-xs leading-tight font-semibold; }
+  .outlook-favourable { @apply bg-[#e1f2e6] text-[#124f37]; }
+  .outlook-competitive { @apply bg-[#fbefd8] text-[#694a0b]; }
+  .outlook-hard { @apply bg-[#fbe7e0] text-[#812d21]; }
+  .evidence { @apply mb-5; }
+  .disclosure-heading { @apply flex list-none items-center justify-between gap-3 rounded-2xl px-5 py-4 text-sm font-semibold hover:bg-panel sm:px-6; }
+  .disclosure-heading::-webkit-details-marker { display: none; }
+  .disclosure-heading > span { @apply flex items-center gap-2; }
+  .disclosure-heading svg { @apply size-4 text-accent; }
+  .evidence[open] .disclosure-heading { @apply rounded-b-none; }
+  .evidence[open] .disclosure-icon { transform: rotate(180deg); }
+  .raw-json pre { @apply mt-2 max-h-96 overflow-auto rounded-lg border border-line bg-panel p-4 text-xs; }
+  .table-scroll { @apply max-w-full overflow-x-auto; }
+  .table-scroll table { @apply w-full border-collapse text-left text-sm; }
+  .table-scroll th, .table-scroll td { @apply border-b border-line px-3 py-2.5 align-top; }
+  .table-scroll th { @apply bg-panel font-semibold; }
+  .posting-link { @apply inline-flex items-start gap-1.5 font-medium text-accent underline decoration-[#94b3a2] underline-offset-4; }
+  .posting-link:hover { @apply decoration-accent; }
+  .posting-link svg { @apply mt-0.5 size-3.5; }
+
+  .brief-content { @apply px-5 py-6 text-sm leading-relaxed wrap-anywhere sm:px-7; }
+  .brief-content > * + * { @apply mt-3; }
+  .brief-content h2 { @apply mt-8 border-t border-line pt-5 text-lg font-semibold tracking-tight; }
+  .brief-content h3 { @apply mt-5 font-semibold; }
+  .brief-content p, .brief-content ul, .brief-content ol { @apply max-w-[72ch]; }
+  .brief-content ul, .brief-content ol { @apply space-y-1.5 pl-5; }
+  .brief-content ul { @apply list-disc; }
+  .brief-content ol { @apply list-decimal; }
+  .brief-content a { @apply font-medium text-accent underline underline-offset-4; }
+  .brief-content blockquote { @apply rounded-lg bg-panel px-4 py-3; }
+}

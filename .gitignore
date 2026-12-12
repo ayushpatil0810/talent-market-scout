@@ -1,5 +1,8 @@
 .env
+.env.local
+.env.*.local
 data/*.sqlite*
+/frontend/data/*.sqlite*
 __pycache__/
 .pytest_cache/
 .venv/
@@ -8,3 +11,4 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+node_modules/

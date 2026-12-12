@@ -4,20 +4,39 @@ Talent Market Scout turns a hiring request into a JSON and Markdown market brief
 
 ## Setup
 
-Use Python 3.11 or newer. From the repository root, install the app and test dependencies with `uv sync --locked --extra test` or `python -m pip install -e ".[test]"` in a virtual environment. The commands below use `uv run`. With a pip installation, omit `uv run` and use `python` or `streamlit` from the active environment.
+Use Python 3.11 or newer and Node.js 22.12 or newer. From the repository root, install the app and test dependencies with `uv sync --locked --extra test` or `python -m pip install -e ".[test]"` in a virtual environment. The Python commands below use `uv run`. With a pip installation, run them from the active environment without `uv run`.
 
-Copy `.env.example` to `.env`. Set `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and the API key for `LLM_PROVIDER`. Select models for `PRIMARY_MODEL` and `REASONING_MODEL` from that provider. Gemini, OpenAI, and Anthropic are supported. To enable provider fallback, set `FALLBACK_PROVIDER`, `FALLBACK_MODEL`, and its API key. The app stores SQLite checkpoints and preferences in `data/checkpoints.sqlite` by default.
+Copy `.env.example` to `.env`. Set `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and the API key for `LLM_PROVIDER`. Select models for `PRIMARY_MODEL` and `REASONING_MODEL` from that provider. Gemini, OpenAI, and Anthropic are supported. To enable provider fallback, set `FALLBACK_PROVIDER`, `FALLBACK_MODEL`, and its API key. The app stores SQLite checkpoints and preferences in `data/checkpoints.sqlite` by default. For custom web origins, set `FRONTEND_ORIGIN` to the frontend origin and `VITE_API_BASE_URL` to the API origin. Vite reads the same root environment file and exposes only prefixed public configuration to the browser.
 
-## Run
+## Run the web app
+
+Start the FastAPI backend from the repository root.
 
 ```bash
-uv run streamlit run ui/streamlit_app.py
-uv run python cli.py "Data Analyst, Bangalore" --auto-approve
-uv run python cli.py "Engineer, Texas" --user-id demo --save-dir outputs/engineer
-uv run pytest -q
+uv run uvicorn api.main:app --reload
 ```
 
-In Streamlit, choose a demo request or enter your own. Vague requests pause for clarification. Review the search titles, location, and posting age in the plan approval step. The audit trail shows raw and analyzed counts, retries, API errors, confidence ceilings, and up to ten source postings. The CLI supports the same pauses and saves `brief.json`, `brief.md`, and `run_log.json` when given `--save-dir`.
+Start Vite in a second terminal.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the web app](http://localhost:5173). Choose a preset or enter your own hiring request. Vague requests pause for clarification, and the plan review lets you edit titles, location, and posting age. Refresh the page to reload the active checkpoint. The brief includes JSON and Markdown downloads. Its audit trail shows raw and analyzed counts, retries, API errors, confidence ceilings, and up to 15 source postings. See the [API contract](docs/07_UI_AND_CLI_SPEC.md) or [local OpenAPI docs](http://localhost:8000/docs).
+
+## Run the CLI and checks
+
+```bash
+uv run python cli.py "Data Analyst, Bangalore" --auto-approve
+uv run python cli.py "Engineer, Texas" --user-id demo --save-dir outputs/engineer
+uv run pytest -v
+cd frontend
+npm run build
+```
+
+The CLI supports the same pauses and saves `brief.json`, `brief.md`, and `run_log.json` when given `--save-dir`.
 
 ## Graph
 
@@ -42,7 +61,7 @@ flowchart TD
     Memory --> End([End])
 ```
 
-Pydantic validates structured model outputs. LangGraph checkpoints each pause on the same thread and stores explicit currency and work-mode preferences by user ID. Models handle parsing, search planning, extraction, and qualitative synthesis. Python calculates every reported metric, determines evidence counts, and caps confidence. The search has at most two broadening rounds.
+React presents the workflow and calls FastAPI for run and preference data. FastAPI holds one compiled graph per server process, with a `SqliteSaver` and persistent LangGraph Store, and runs graph operations off the event loop. Pydantic validates structured model outputs. LangGraph checkpoints each pause on the same thread and stores explicit currency and work-mode preferences by user ID. Models handle parsing, search planning, extraction, and qualitative synthesis. Python calculates every reported metric, determines evidence counts, and caps confidence. The search has at most two broadening rounds.
 
 ## Confidence ceilings
 
@@ -70,5 +89,5 @@ uv run python -m scripts.generate_samples --synthetic
 ## Demo walkthrough
 
 1. **0:00–0:45** · Use the graph above with [state.py](app/graph/state.py) and [builder.py](app/graph/builder.py) to show typed state, the two pauses, parallel batches, and preference storage.
-2. **0:45–1:45** · In Streamlit, select **Ambiguous: Engineer, Texas**. Enter “Senior Software Engineer in Austin, TX, hybrid or remote.” Review the plan, begin the search, and open **Evidence & Run Trace** when the results appear. Live request latency depends on the providers.
+2. **0:45–1:45** · In the web app, select **Engineer, Texas**. Enter “Senior Software Engineer in Austin, TX, hybrid or remote.” Review the plan, begin the search, and open **Evidence & Run Trace** when the results appear. Live request latency depends on the providers.
 3. **1:45–2:30** · Show the JSON and Markdown downloads, salary prediction exclusions, search retries, and how coverage affects the interpretation.
