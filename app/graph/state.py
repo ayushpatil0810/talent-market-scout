@@ -129,7 +129,7 @@ class BatchWorkerInput(TypedDict):
 
 class MarketScoutState(TypedDict, total=False):
     user_id: str
-    raw_input: str
+    raw_input: str | HiringRequest
     user_preferences: dict[str, str]
     explicit_preferences: dict[str, str]
     parsed_request: HiringRequest

@@ -238,6 +238,7 @@ def compute_aggregated_metrics(
         "p25": _rounded(p25), "median": _rounded(median(midpoints) if disclosed else None), "p75": _rounded(p75),
         "min_salary": _rounded(min(midpoints, default=None)), "max_salary": _rounded(max(midpoints, default=None)),
         "top_skills": _rank(skill_labels, skills, total, "skill", 15),
+        "postings_with_skills": sum(bool(found) for found in posting_skills.values()),
         "confidence_ceilings": compute_confidence_ceilings(total, disclosed, 100 * disclosed / total if total else 0.0),
         "assumptions": sorted(notes),
     }
