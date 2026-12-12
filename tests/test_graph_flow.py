@@ -11,7 +11,14 @@ from tenacity import wait_none
 
 from app.graph import nodes
 from app.graph.builder import build_graph, inspect_interrupt, open_graph
-from app.graph.state import BatchExtraction, HiringRequest, IntakeAssessment, MarketBrief, RefinedRequestOutput, SearchPlan
+from app.graph.state import (
+    BatchExtraction,
+    HiringRequest,
+    IntakeAssessment,
+    MarketBrief,
+    RefinedRequestOutput,
+    SearchPlan,
+)
 from app.tools.adzuna import _fetch_page, search_adzuna_jobs
 
 

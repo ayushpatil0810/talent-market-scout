@@ -47,7 +47,7 @@ def _plan_response(payload: dict) -> str | dict:
                 raise ValueError("Use a JSON object with only title_variants, location_query, or max_days_old.")
             SearchPlan.model_validate(plan | edits)
             return edits
-        except (ValueError, ValidationError) as error:
+        except ValueError as error:
             print(error, file=sys.stderr)
 
 

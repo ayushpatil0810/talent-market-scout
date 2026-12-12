@@ -1,9 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.analysis.metrics import annualize_salary, compute_aggregated_metrics, compute_confidence_ceilings
-from app.analysis.metrics import deduplicate_and_filter_postings
+from app.analysis.metrics import (
+    annualize_salary,
+    compute_aggregated_metrics,
+    compute_confidence_ceilings,
+    deduplicate_and_filter_postings,
+)
 from app.graph.state import BatchExtraction, HiringRequest, JobPosting
 
 REQUEST = HiringRequest(role="Data Analyst", location="Austin")
@@ -80,7 +84,7 @@ def test_extractions_are_scoped_and_aliases_count_once_per_posting():
 
 
 def test_recency_and_employer_aggregates():
-    now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 12, tzinfo=UTC)
     sample = [posting(i, company=name, created_at=(now - timedelta(days=age)).isoformat())
               for i, (name, age) in enumerate([("Company", 7), (" company ", 14), ("Confidential", 31)])]
     sample.append(posting(4, created_at="unknown"))

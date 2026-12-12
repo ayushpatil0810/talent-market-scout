@@ -1,7 +1,7 @@
 import math
 import re
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from statistics import median, quantiles
 from typing import Any
 
@@ -156,7 +156,7 @@ def compute_aggregated_metrics(
     deduped_postings: list[JobPosting], batch_results: list[BatchExtraction], parsed_request: HiringRequest,
     *, now: datetime | None = None,
 ) -> dict[str, Any]:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     total = len(deduped_postings)
     ids = {posting.id for posting in deduped_postings}
     notes: set[str] = set()
@@ -185,8 +185,8 @@ def compute_aggregated_metrics(
             employer_counts[company.casefold()] += 1
             employer_labels.setdefault(company.casefold(), company)
         try:
-            created = datetime.fromisoformat(posting.created_at.replace("Z", "+00:00"))
-            age = now - (created if created.tzinfo else created.replace(tzinfo=timezone.utc))
+            created = datetime.fromisoformat(posting.created_at)
+            age = now - (created if created.tzinfo else created.replace(tzinfo=UTC))
             if age >= timedelta(0):
                 dated.append(age)
         except ValueError:

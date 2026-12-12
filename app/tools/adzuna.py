@@ -100,7 +100,7 @@ def search_adzuna_jobs(what: str, country_code: str = "us", where: str = "",
         with httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0)) as client:
             data = _fetch_page(client, f"https://api.adzuna.com/v1/api/jobs/{country}/search/{page}", params)
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise ValueError("Invalid Adzuna results")
+            raise TypeError("Invalid Adzuna results")
         postings = [
             _compact_posting(record, COUNTRY_CURRENCY_MAP[country], what).model_dump()
             for record in data["results"] if isinstance(record, dict) and record.get("id") and record.get("title")

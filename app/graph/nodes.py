@@ -2,19 +2,44 @@ import json
 import re
 from typing import TypeVar
 
-from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    HumanMessage,
+    RemoveMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 from pydantic import BaseModel, ValidationError
 
-from app.analysis.metrics import FX_RATES_TO_USD, compute_aggregated_metrics, deduplicate_and_filter_postings
+from app.analysis.metrics import (
+    FX_RATES_TO_USD,
+    compute_aggregated_metrics,
+    deduplicate_and_filter_postings,
+)
 from app.analysis.renderer import money, render_brief_markdown
-from app.config import Settings, build_chat_model, build_fallback_model, get_structured_chain
+from app.config import (
+    Settings,
+    build_chat_model,
+    build_fallback_model,
+    get_structured_chain,
+)
 from app.graph.state import (
-    BatchExtraction, BatchWorkerInput, HiringRequest, Insight, IntakeAssessment, JobPosting, MarketBrief,
-    MarketScoutState, Recommendations, RefinedRequestOutput, RunNotes, SearchPlan,
+    BatchExtraction,
+    BatchWorkerInput,
+    HiringRequest,
+    Insight,
+    IntakeAssessment,
+    JobPosting,
+    MarketBrief,
+    MarketScoutState,
+    Recommendations,
+    RefinedRequestOutput,
+    RunNotes,
+    SearchPlan,
 )
 from app.prompts import templates
 from app.tools.adzuna import COUNTRY_CURRENCY_MAP, search_adzuna_jobs
@@ -29,12 +54,23 @@ MARKET_CODES = {
     "france": "fr", "paris": "fr", "singapore": "sg",
 }
 TITLE_SYNONYMS = {"data analyst": "BI Analyst", "software engineer": "Software Developer"}
+QUANTITATIVE_TEXT = re.compile(
+    r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|dozens?|hundreds?|thousands?|millions?|percent)\b",
+    flags=re.IGNORECASE,
+)
+
+
+class ModelInvocationError(RuntimeError):
+    """A model request failed before it could supply validated output."""
 
 
 def _structured(schema: type[Model], prompt: str, data: dict, *, reasoning: bool = False) -> Model:
-    chain = get_structured_chain(schema, use_reasoning=reasoning)
-    result = chain.invoke([SystemMessage(content=prompt), HumanMessage(content=json.dumps(data, ensure_ascii=False))])
-    return result if isinstance(result, schema) else schema.model_validate(result)
+    try:
+        chain = get_structured_chain(schema, use_reasoning=reasoning)
+        result = chain.invoke([SystemMessage(content=prompt), HumanMessage(content=json.dumps(data, ensure_ascii=False))])
+        return result if isinstance(result, schema) else schema.model_validate(result)
+    except Exception as error:
+        raise ModelInvocationError("Structured model request failed.") from error
 
 
 def _preferences_from_text(text: str) -> dict[str, str]:
@@ -90,7 +126,7 @@ def intake_node(state: MarketScoutState, *, store: BaseStore) -> dict:
                                  {"raw_input": raw, "user_preferences": saved})
             parsed = result.parsed_request
             questions = [] if result.is_clear else result.clarifying_questions
-        except Exception:
+        except ModelInvocationError:
             parsed = _fallback_request(raw)
             questions = []
             notes.append("Intake model unavailable. Parsed the request with basic title and location rules.")
@@ -121,7 +157,7 @@ def refine_request_node(state: MarketScoutState) -> dict:
             "raw_input": state["raw_input"] if isinstance(state["raw_input"], str) else original.model_dump(),
         })
         parsed, notes = result.parsed_request, result.assumptions
-    except Exception:
+    except ModelInvocationError:
         supplied = _fallback_request(answer) if not vague else original
         fields = original.model_dump()
         if supplied.location:
@@ -156,9 +192,11 @@ def refine_request_node(state: MarketScoutState) -> dict:
 def plan_search_node(state: MarketScoutState) -> dict:
     request = state["parsed_request"]
     plan_notes = []
+    if request.work_mode not in {None, "any"}:
+        plan_notes.append(f"Requested work mode: {request.work_mode}. Adzuna results may omit work-mode details.")
     try:
         plan = _structured(SearchPlan, templates.PLAN_SEARCH_SYSTEM_PROMPT, {"request": request.model_dump()})
-    except Exception:
+    except ModelInvocationError:
         alternate = next((alias for role, alias in TITLE_SYNONYMS.items() if role in request.role.casefold()), None)
         variants = [request.role] + ([alternate] if alternate else [])
         location = "" if request.location.lower().startswith(("remote", "country-wide")) else request.location.split(",")[0].strip()
@@ -189,6 +227,8 @@ def approve_plan_node(state: MarketScoutState, config: RunnableConfig) -> dict:
 
 
 def _tool_payload(message: ToolMessage) -> dict:
+    if message.status == "error":
+        return {"error": "The Adzuna search tool could not complete the query."}
     try:
         result = json.loads(message.content) if isinstance(message.content, str) else None
     except json.JSONDecodeError:
@@ -210,11 +250,14 @@ def _fetch_model(messages: list, remaining: int, plan: SearchPlan) -> AIMessage:
     settings = Settings()
     try:
         return build_chat_model(settings=settings).bind_tools([search_adzuna_jobs]).invoke(prompt)
-    except Exception:
-        fallback = build_fallback_model(settings)
-        if fallback is None:
-            raise
-        return fallback.bind_tools([search_adzuna_jobs]).invoke(prompt)
+    except Exception as primary_error:
+        try:
+            fallback = build_fallback_model(settings)
+            if fallback is not None:
+                return fallback.bind_tools([search_adzuna_jobs]).invoke(prompt)
+        except Exception as error:
+            raise ModelInvocationError("Tool-calling model request failed.") from error
+        raise ModelInvocationError("Tool-calling model request failed.") from primary_error
 
 
 def _search_call(plan: SearchPlan, variant: str, page: int, call_id: str) -> dict:
@@ -235,7 +278,7 @@ def fetch_agent_node(state: MarketScoutState) -> dict:
     notes = []
     try:
         proposed = _fetch_model(messages, remaining, plan).tool_calls
-    except Exception:
+    except ModelInvocationError:
         proposed = []
         if not prior:
             notes.append("The search planner model was unavailable. Executed the approved variants directly.")
@@ -292,7 +335,7 @@ def broaden_plan_node(state: MarketScoutState) -> dict:
     try:
         proposal = _structured(SearchPlan, templates.BROADEN_PLAN_SYSTEM_PROMPT,
                                {"plan": plan.model_dump(), "retry": count, "request": state["parsed_request"].model_dump()})
-    except Exception:
+    except ModelInvocationError:
         proposal = None
     if count == 1:
         fallback_synonyms = [alias for role, alias in TITLE_SYNONYMS.items() if role in plan.title_variants[0].casefold()]
@@ -321,7 +364,7 @@ def analyze_batch_worker(worker: BatchWorkerInput) -> dict:
             "batch_id": worker["batch_id"], "target_role": worker["target_role"],
             "target_currency": worker["target_currency"], "postings": data,
         })
-    except Exception:
+    except ModelInvocationError:
         extraction = BatchExtraction(batch_id=worker["batch_id"], posting_count=len(data), extraction_failed=True)
     scoped = extraction.model_copy(update={
         "batch_id": worker["batch_id"], "posting_count": len(data),
@@ -370,7 +413,7 @@ def generate_brief_node(state: MarketScoutState) -> dict:
         options = _structured(MarketBrief, templates.GENERATE_BRIEF_SYSTEM_PROMPT, {
             "request": request.model_dump(), "aggregated_metrics": metrics, "run_notes": notes.model_dump(),
         }, reasoning=True)
-    except Exception:
+    except ModelInvocationError:
         notes.assumptions.append("The synthesis model was unavailable. Used the deterministic evidence brief.")
     confidence_rank = {"Low": 0, "Medium": 1, "High": 2}
     proposed_confidence = {item.category: item.confidence for item in options.insights} if options else {}
@@ -394,11 +437,10 @@ def generate_brief_node(state: MarketScoutState) -> dict:
     recommended_skills = [row["skill"] for row in skills[:7]]
     if options and total:
         # Narrative fields are qualitative. Python supplies every quantified claim and evidence count.
-        if paid >= 3 and total >= Settings().min_postings_threshold and options.summary.strip() and not any(char.isdigit() for char in options.summary):
+        enough_postings = total >= Settings().min_postings_threshold
+        if paid >= 3 and enough_postings and options.summary.strip() and not QUANTITATIVE_TEXT.search(options.summary):
             summary = options.summary
-        if total >= Settings().min_postings_threshold and options.hiring_outlook_reason.strip() and not any(
-            char.isdigit() for char in options.hiring_outlook_reason
-        ):
+        if enough_postings and options.hiring_outlook_reason.strip() and not QUANTITATIVE_TEXT.search(options.hiring_outlook_reason):
             outlook, reason = options.hiring_outlook, options.hiring_outlook_reason
         if options.recommendations.suggested_job_title in state["search_plan"].title_variants:
             title = options.recommendations.suggested_job_title
