@@ -95,6 +95,39 @@ def test_recency_and_employer_aggregates():
     assert metrics["undisclosed_employer_count"] == 1
 
 
+def test_employer_aliases_and_suffixes_share_a_canonical_name():
+    first = posting(1, company="GM LLC")
+    duplicate = posting(2, company="General Motors, Inc.", salary_min=80_000)
+    another = posting(3, company="General Motors Pvt. Ltd.", location="Detroit")
+    deduped = deduplicate_and_filter_postings([first, duplicate, another], REQUEST)
+    assert deduped == [duplicate, another]
+    metrics = compute_aggregated_metrics(deduped, [], REQUEST)
+    assert metrics["top_employers"] == [{"company": "General Motors", "count": 2, "share_pct": 100.0}]
+
+
+def test_ai_skills_merge_once_per_posting_and_marketing_phrases_are_excluded():
+    batch = BatchExtraction(batch_id=0, posting_count=2, posting_skills=[
+        {"posting_id": "1", "skills": ["AI", "Artificial Intelligence", "AI / ML", "enterprise intelligence",
+                                       "machine learning engineering", "pytorch", "data unification"]},
+        {"posting_id": "2", "skills": ["AI/ML", "PyTorch", "machine learning", "Knowledge Platforms"]},
+    ])
+    metrics = compute_aggregated_metrics([posting(1), posting(2)], [batch], REQUEST)
+    assert metrics["top_skills"] == [
+        {"skill": skill, "count": 2, "share_pct": 100.0} for skill in ("AI/ML", "Machine Learning", "PyTorch")
+    ]
+
+
+def test_countrywide_broadening_caps_demand_and_pay_without_raising_low_confidence():
+    sample = [posting(index, salary_min=80_000) for index in range(35)]
+    metrics = compute_aggregated_metrics(sample, [], REQUEST, location_broadened=True)
+    assert metrics["location_broadened"] is True
+    assert metrics["confidence_ceilings"] == {
+        "demand": "Medium", "compensation": "Medium", "skills": "High", "market_dynamics": "High",
+    }
+    sparse = compute_aggregated_metrics(sample[:2], [], REQUEST, location_broadened=True)
+    assert sparse["confidence_ceilings"]["demand"] == sparse["confidence_ceilings"]["compensation"] == "Low"
+
+
 @pytest.mark.parametrize(("total", "paid", "share", "volume", "compensation"), [
     (50, 15, 30, "High", "High"), (30, 3, 10, "High", "Medium"),
     (15, 2, 13.3, "Medium", "Low"), (4, 0, 0, "Low", "Low"),

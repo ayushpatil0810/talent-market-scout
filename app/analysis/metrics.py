@@ -31,14 +31,26 @@ SKILL_ALIASES = {
     "node": "Node.js", "nodejs": "Node.js", "node.js": "Node.js", "react": "React", "reactjs": "React",
     "react.js": "React", "nextjs": "Next.js", "next.js": "Next.js", "golang": "Go", "go": "Go",
     "ci/cd": "CI/CD", "cicd": "CI/CD", "ml": "Machine Learning", "machine learning": "Machine Learning",
+    "machine learning engineering": "Machine Learning", "ai": "AI/ML", "artificial intelligence": "AI/ML", "ai/ml": "AI/ML",
+    "pytorch": "PyTorch", "tensorflow": "TensorFlow", "langchain": "LangChain", "langgraph": "LangGraph",
+    "nlp": "NLP", "rag": "RAG", "mlops": "MLOps", "nosql": "NoSQL", "api": "API", "apis": "APIs",
+    "html": "HTML", "css": "CSS", "github": "GitHub", "github actions": "GitHub Actions", "scikit-learn": "scikit-learn",
     "llm": "LLMs", "llms": "LLMs", "large language models": "LLMs", "docker": "Docker", "terraform": "Terraform",
     "snowflake": "Snowflake", "databricks": "Databricks", "spark": "Apache Spark", "pyspark": "Apache Spark",
     "tableau": "Tableau", "looker": "Looker", "dbt": "dbt", "airflow": "Apache Airflow",
 }
+EXCLUDED_SKILL_PHRASES = {"enterprise intelligence", "data unification", "knowledge platform", "knowledge platforms"}
+EMPLOYER_ALIASES = {"gm": "General Motors", "g m": "General Motors", "general motors": "General Motors"}
+EMPLOYER_SUFFIX = re.compile(r"(?:[\s,]+(?:pvt\.?\s+ltd|private\s+limited|inc(?:orporated)?|l\.?l\.?c|ltd)\.?)+$", re.IGNORECASE)
 
 
 def _normalize(text: str) -> str:
     return " ".join(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def _employer_name(company: str) -> str:
+    name = EMPLOYER_SUFFIX.sub("", " ".join(company.split()))
+    return EMPLOYER_ALIASES.get(_normalize(name), name)
 
 
 def _has_api_salary(posting: JobPosting) -> bool:
@@ -60,7 +72,7 @@ def deduplicate_and_filter_postings(
         return index
 
     for index, posting in enumerate(postings):
-        fingerprint = (_normalize(posting.title), _normalize(posting.company), _normalize(posting.location))
+        fingerprint = (_normalize(posting.title), _normalize(_employer_name(posting.company)), _normalize(posting.location))
         matches = (ids.setdefault(posting.id, index), fingerprints.setdefault(fingerprint, index))
         for match in matches:
             groups = sorted((root(match), root(index)))
@@ -124,11 +136,14 @@ def annualize_salary(amount: float, currency: str, period: str | None = None,
 
 def canonicalize_skill(skill: str) -> str:
     cleaned = " ".join(skill.split())
-    return SKILL_ALIASES.get(cleaned.casefold(), cleaned)
+    if _normalize(cleaned) in EXCLUDED_SKILL_PHRASES:
+        return ""
+    alias = re.sub(r"\s*/\s*", "/", cleaned.casefold())
+    return SKILL_ALIASES.get(alias, cleaned.title())
 
 
 def compute_confidence_ceilings(total_postings: int, disclosed_count: int,
-                                disclosure_rate_pct: float) -> dict[str, Confidence]:
+                                disclosure_rate_pct: float, *, location_broadened: bool = False) -> dict[str, Confidence]:
     volume: Confidence = "High" if total_postings >= 30 else "Medium" if total_postings >= 10 else "Low"
     if disclosed_count >= 15 and disclosure_rate_pct >= 25:
         compensation: Confidence = "High"
@@ -136,7 +151,10 @@ def compute_confidence_ceilings(total_postings: int, disclosed_count: int,
         compensation = "Medium"
     else:
         compensation = "Low"
-    return {"demand": volume, "skills": volume, "compensation": compensation, "market_dynamics": volume}
+    demand: Confidence = "Medium" if location_broadened and volume == "High" else volume
+    if location_broadened and compensation == "High":
+        compensation = "Medium"
+    return {"demand": demand, "skills": volume, "compensation": compensation, "market_dynamics": volume}
 
 
 def _share(count: int, total: int) -> float:
@@ -154,7 +172,7 @@ def _rank(labels: dict[str, str], counts: Counter, total: int, key: str, limit: 
 
 def compute_aggregated_metrics(
     deduped_postings: list[JobPosting], batch_results: list[BatchExtraction], parsed_request: HiringRequest,
-    *, now: datetime | None = None,
+    *, now: datetime | None = None, location_broadened: bool = False,
 ) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     total = len(deduped_postings)
@@ -180,7 +198,7 @@ def compute_aggregated_metrics(
     predicted = 0
     target_currency = parsed_request.currency
     for posting in deduped_postings:
-        company = " ".join(posting.company.split())
+        company = _employer_name(posting.company)
         if company.casefold() not in {"", "unknown", "confidential"}:
             employer_counts[company.casefold()] += 1
             employer_labels.setdefault(company.casefold(), company)
@@ -239,6 +257,8 @@ def compute_aggregated_metrics(
         "min_salary": _rounded(min(midpoints, default=None)), "max_salary": _rounded(max(midpoints, default=None)),
         "top_skills": _rank(skill_labels, skills, total, "skill", 15),
         "postings_with_skills": sum(bool(found) for found in posting_skills.values()),
-        "confidence_ceilings": compute_confidence_ceilings(total, disclosed, 100 * disclosed / total if total else 0.0),
+        "location_broadened": location_broadened,
+        "confidence_ceilings": compute_confidence_ceilings(total, disclosed, 100 * disclosed / total if total else 0.0,
+                                                         location_broadened=location_broadened),
         "assumptions": sorted(notes),
     }

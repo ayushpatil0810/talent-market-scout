@@ -143,6 +143,7 @@ class MarketScoutState(TypedDict, total=False):
     raw_postings: list[JobPosting]
     deduped_postings: list[JobPosting]
     retry_count: int
+    location_broadened: bool
     api_errors: Annotated[list[str], operator.add]
     batch_results: Annotated[list[BatchExtraction], operator.add]
     aggregated_metrics: dict[str, Any]

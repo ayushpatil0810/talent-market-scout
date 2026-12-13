@@ -15,6 +15,7 @@ from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 from pydantic import BaseModel, ValidationError
 
+from app.analysis.geo import is_countrywide_location, resolve_country_and_currency
 from app.analysis.metrics import (
     FX_RATES_TO_USD,
     compute_aggregated_metrics,
@@ -42,18 +43,23 @@ from app.graph.state import (
     SearchPlan,
 )
 from app.prompts import templates
-from app.tools.adzuna import COUNTRY_CURRENCY_MAP, search_adzuna_jobs
+from app.tools.adzuna import search_adzuna_jobs
 
 Model = TypeVar("Model", bound=BaseModel)
 FETCH_CALL_LIMIT = 6
 BROAD_LOCATIONS = {"texas", "california", "india", "usa", "us", "united states", "uk", "united kingdom", "canada", "australia"}
 GENERIC_ROLES = {"engineer", "analyst", "manager", "developer", "consultant"}
-MARKET_CODES = {
-    "india": "in", "bangalore": "in", "bengaluru": "in", "london": "gb", "uk": "gb", "united kingdom": "gb",
-    "canada": "ca", "toronto": "ca", "australia": "au", "sydney": "au", "germany": "de", "berlin": "de",
-    "france": "fr", "paris": "fr", "singapore": "sg",
-}
 TITLE_SYNONYMS = {"data analyst": "BI Analyst", "software engineer": "Software Developer"}
+CURRENCY_NAMES = {
+    "us dollars": "USD", "us dollar": "USD", "american dollars": "USD", "british pounds": "GBP",
+    "pounds sterling": "GBP", "indian rupees": "INR", "canadian dollars": "CAD",
+    "australian dollars": "AUD", "singapore dollars": "SGD", "euros": "EUR", "euro": "EUR",
+    "£": "GBP", "€": "EUR", "₹": "INR",
+}
+CURRENCY_MENTION = re.compile(
+    r"\b(?:" + "|".join([*map(str.lower, FX_RATES_TO_USD), *(name for name in CURRENCY_NAMES if name[0].isalpha())])
+    + r")\b|[£€₹]",
+)
 QUANTITATIVE_TEXT = re.compile(
     r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|dozens?|hundreds?|thousands?|millions?|percent)\b",
     flags=re.IGNORECASE,
@@ -74,10 +80,10 @@ def _structured(schema: type[Model], prompt: str, data: dict, *, reasoning: bool
 
 
 def _preferences_from_text(text: str) -> dict[str, str]:
-    currencies = re.findall(r"\b(?:" + "|".join(FX_RATES_TO_USD) + r")\b", text, flags=re.IGNORECASE)
+    currencies = CURRENCY_MENTION.findall(text.casefold())
     modes = re.findall(r"\b(remote|hybrid|on[- ]?site|in[- ]office)\b", text, flags=re.IGNORECASE)
     mode = modes[0].lower() if modes else ""
-    return ({"default_currency": currencies[-1].upper()} if currencies else {}) | (
+    return ({"default_currency": CURRENCY_NAMES.get(currencies[-1], currencies[-1].upper())} if currencies else {}) | (
         {"default_work_mode": mode if mode in {"hybrid", "remote"} else "onsite"} if mode else {}
     )
 
@@ -86,8 +92,7 @@ def _fallback_request(text: str) -> HiringRequest:
     parts = re.split(r",|\s+in\s+", text.strip(), maxsplit=1, flags=re.IGNORECASE)
     role, location = parts[0].strip(), parts[1].strip() if len(parts) == 2 else ""
     location = re.split(r",\s*(?:hybrid|on[- ]?site|remote|pay\b|salary\b)", location, maxsplit=1, flags=re.IGNORECASE)[0]
-    country = next((code for name, code in MARKET_CODES.items() if re.search(rf"\b{name}\b", location.lower())), "us")
-    return HiringRequest(role=role, location=location, country_code=country, currency=COUNTRY_CURRENCY_MAP[country])
+    return HiringRequest(role=role, location=location)
 
 
 def _questions(request: HiringRequest) -> list[str]:
@@ -103,8 +108,12 @@ def _questions(request: HiringRequest) -> list[str]:
 
 def _apply_preferences(request: HiringRequest, saved: dict, explicit: dict) -> HiringRequest:
     preferences = saved | explicit
+    country, currency = resolve_country_and_currency(
+        request.location, request.country_code, request.currency, preferences.get("default_currency"),
+    )
     return HiringRequest.model_validate(request.model_dump() | {
-        "currency": preferences.get("default_currency", request.currency),
+        "country_code": country,
+        "currency": currency,
         "work_mode": preferences.get("default_work_mode", request.work_mode),
     })
 
@@ -136,7 +145,7 @@ def intake_node(state: MarketScoutState, *, store: BaseStore) -> dict:
         questions = required_questions
     return {"parsed_request": parsed, "is_clear": not questions, "clarifying_questions": questions,
             "user_preferences": saved, "explicit_preferences": explicit, "retry_count": 0,
-            "plan_approved": False, "assumptions": notes}
+            "plan_approved": False, "location_broadened": False, "assumptions": notes}
 
 
 def clarify_user_node(state: MarketScoutState) -> dict:
@@ -344,13 +353,16 @@ def broaden_plan_node(state: MarketScoutState) -> dict:
         location = plan.location_query
     else:
         variants = plan.title_variants
-        location = proposal.location_query if proposal and proposal.location_query != plan.location_query else ""
+        location = proposal.location_query.strip() if proposal else ""
+        if location.casefold() == plan.location_query.strip().casefold() or is_countrywide_location(location, plan.country_code):
+            location = ""
+    location_broadened = count == 2 and not location and not is_countrywide_location(plan.location_query, plan.country_code)
     days = max(plan.max_days_old, 60 if count == 1 else 90)
     scope = location or "country-wide"
     note = f"Retry {count}: {len(state['deduped_postings'])} relevant postings before searching {', '.join(variants)} in {scope} over {days} days."
     expanded = plan.model_copy(update={"title_variants": variants, "location_query": location,
                                        "max_days_old": days, "rationale": note})
-    return {"search_plan": expanded, "retry_count": count, "assumptions": [note],
+    return {"search_plan": expanded, "retry_count": count, "location_broadened": location_broadened, "assumptions": [note],
             "fetch_messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES)]}
 
 
@@ -376,7 +388,8 @@ def analyze_batch_worker(worker: BatchWorkerInput) -> dict:
 
 def aggregate_metrics_node(state: MarketScoutState) -> dict:
     batches = state.get("batch_results", [])
-    metrics = compute_aggregated_metrics(state["deduped_postings"], batches, state["parsed_request"])
+    metrics = compute_aggregated_metrics(state["deduped_postings"], batches, state["parsed_request"],
+                                         location_broadened=state.get("location_broadened", False))
     notes = list(metrics["assumptions"])
     if metrics["total_postings"] < Settings().min_postings_threshold:
         notes.append("The relevant posting sample is below the search threshold. Treat market conclusions as directional.")
@@ -393,12 +406,30 @@ def generate_brief_node(state: MarketScoutState) -> dict:
     skill_evidence = metrics["postings_with_skills"]
     salary_band = (f"{money(metrics['p25'], currency)} to {money(metrics['p75'], currency)} annually"
                    if paid >= 3 else "Insufficient employer-disclosed pay for an annual salary recommendation")
-    summary = ("This search provides a directional view of hiring activity in the requested market. "
-               "The evidence reflects the postings available to this search.")
-    if not total:
-        summary = "No relevant postings were returned for this search. Hiring demand, pay and skills remain unverified."
-    if paid < 3 and total:
-        summary += " Employer-disclosed pay is too sparse to recommend an annual band."
+    scope_note = ""
+    target = f"{request.role} in {request.location}"
+    posting_count = f"{total:,} relevant {'posting' if total == 1 else 'postings'}"
+    if metrics.get("location_broadened", False):
+        scope_note = " The search expanded to broader national data because city-level postings were scarce."
+        if total:
+            demand_summary = (f"The search analyzed {posting_count} using broader national data "
+                              f"because city-level postings for {target} were scarce.")
+        else:
+            demand_summary = (f"No relevant postings were found for {target}, even after expanding to broader national data "
+                              "because city-level postings were scarce.")
+    else:
+        demand_summary = (f"The search analyzed {posting_count} for {target}."
+                          if total else f"No relevant postings were found for {target}.")
+    pay_summary = (f"Median annual employer-disclosed pay was {money(metrics['median'], currency)}."
+                   if paid >= 3 else "Employer-disclosed pay was too sparse to report an annual median.")
+    leaders = [row["skill"] for row in skills[:3]]
+    if len(leaders) > 1:
+        skill_summary = f"The most requested skills were {', '.join(leaders[:-1])} and {leaders[-1]}."
+    elif leaders:
+        skill_summary = f"The most requested skill was {leaders[0]}."
+    else:
+        skill_summary = "No concrete skills could be confirmed from the postings."
+    summary = f"{demand_summary} {pay_summary} {skill_summary}"
 
     outlook = "Competitive" if total >= 30 and metrics["distinct_employer_count"] >= 8 else "Favourable"
     reason = ("Multiple employers are advertising the role in the sampled market." if outlook == "Competitive" else
@@ -418,10 +449,11 @@ def generate_brief_node(state: MarketScoutState) -> dict:
     confidence_rank = {"Low": 0, "Medium": 1, "High": 2}
     proposed_confidence = {item.category: item.confidence for item in options.insights} if options else {}
     findings = [
-        ("demand", f"Analyzed {total} relevant postings, including {metrics['posted_last_7_days']} posted in the last 7 days.", total),
+        ("demand", f"Analyzed {total} relevant postings, including {metrics['posted_last_7_days']} posted in the last 7 days."
+         + scope_note, total),
         ("compensation", f"{paid} postings contributed usable employer-disclosed pay ({metrics['disclosure_rate_pct']:.1f}%). "
          + (f"Median annual pay was {money(metrics['median'], currency)}." if paid >= 3 else
-            "There is insufficient evidence for a recommended pay band."), paid),
+            "There is insufficient evidence for a recommended pay band.") + scope_note, paid),
         ("skills", f"{skills[0]['skill']} led the extracted skills with {skills[0]['count']} postings."
          if skills else "No concrete skills were extracted from the available postings.", skill_evidence),
     ]
@@ -436,10 +468,8 @@ def generate_brief_node(state: MarketScoutState) -> dict:
     title = request.role
     recommended_skills = [row["skill"] for row in skills[:7]]
     if options and total:
-        # Narrative fields are qualitative. Python supplies every quantified claim and evidence count.
+        # Python composes the executive summary from verified metrics. The outlook reason stays qualitative.
         enough_postings = total >= Settings().min_postings_threshold
-        if paid >= 3 and enough_postings and options.summary.strip() and not QUANTITATIVE_TEXT.search(options.summary):
-            summary = options.summary
         if enough_postings and options.hiring_outlook_reason.strip() and not QUANTITATIVE_TEXT.search(options.hiring_outlook_reason):
             outlook, reason = options.hiring_outlook, options.hiring_outlook_reason
         if options.recommendations.suggested_job_title in state["search_plan"].title_variants:

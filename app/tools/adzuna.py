@@ -9,15 +9,9 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from app.analysis.geo import COUNTRY_CURRENCY_MAP
 from app.config import Settings
 from app.graph.state import JobPosting
-
-COUNTRY_CURRENCY_MAP = {
-    "us": "USD", "gb": "GBP", "in": "INR", "ca": "CAD", "au": "AUD",
-    "de": "EUR", "fr": "EUR", "nl": "EUR", "es": "EUR", "it": "EUR",
-    "at": "EUR", "be": "EUR", "sg": "SGD", "nz": "NZD", "br": "BRL",
-    "pl": "PLN", "za": "ZAR", "ch": "CHF", "mx": "MXN",
-}
 
 
 class AdzunaSearchInput(BaseModel):

@@ -70,6 +70,8 @@ React presents the workflow and calls FastAPI for run and preference data. FastA
 | Demand and skills | 30 or more relevant postings | 10–29 relevant postings | Fewer than 10 relevant postings |
 | Compensation | At least 15 usable disclosures and at least 25% disclosure | Below the high ceiling, at least 5 usable disclosures, or at least 3 with at least 10% disclosure | All other cases |
 
+When the second retry expands a local search country-wide, demand and compensation confidence cannot exceed Medium. The brief identifies the broader national coverage.
+
 Pay statistics use annualized posting midpoints. Adzuna predictions are counted separately and excluded from disclosed pay. A recommended band requires at least three usable disclosures. The skill insight reports the number of postings with any extracted skills and uses low confidence when extraction produces no evidence.
 
 Adzuna coverage and pay disclosure vary by market. The relevance filter uses keywords, some reposts can survive exact deduplication, and descriptions may omit or truncate salary and skills. Work mode and seniority inform the query and can be incomplete in the returned postings. Salary annualization uses documented heuristics for API values whose periods are unclear, and currency conversion uses a static FX table. The outlook describes hiring activity in the sample. Candidate supply and time to hire would require separate evidence. See the [architecture write-up](docs/architecture_writeup.md).

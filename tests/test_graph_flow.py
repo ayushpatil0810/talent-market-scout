@@ -117,6 +117,10 @@ def test_clear_flow_and_evidence_guard(mock_graph):
     assert brief.recommendations.top_skills_to_lead_with == ["SQL", "Python"]
     assert state["raw_postings"][0].description == "SQL & Python"
     assert len(counters["queries"]) == 1
+    assert state["aggregated_metrics"]["location_broadened"] is False
+    assert "16 relevant postings for Data Analyst in Bangalore" in brief.summary
+    assert "INR 1,200,000" in brief.summary
+    assert "Python and SQL" in brief.summary
 
 
 @pytest.mark.parametrize("answer", ["Software Engineer in Austin, TX", "not sure, whatever is standard"])
@@ -134,6 +138,80 @@ def test_clarification_resumes_once(mock_graph, answer):
     assert notes.user_answers == answer
     if "not sure" in answer:
         assert "Assumed Software Engineer in Austin." in notes.assumptions
+
+
+@pytest.mark.parametrize(("location", "answer", "country", "currency"), [
+    ("Pune", "Pune", "in", "INR"), ("London", "London", "gb", "GBP"),
+    ("Pune", "Pune, report pay in US dollars", "in", "USD"),
+])
+def test_location_clarification_corrects_stale_model_defaults(mock_graph, monkeypatch, location, answer, country, currency):
+    graph, _, router = mock_graph
+    structured = nodes._structured
+
+    def stale_geography(schema, prompt, data, *, reasoning=False):
+        if schema is IntakeAssessment:
+            return IntakeAssessment(parsed_request=HiringRequest(role="AI Engineer Intern", location=""), is_clear=False,
+                                    clarifying_questions=["Which city?"])
+        if schema is RefinedRequestOutput:
+            return RefinedRequestOutput(parsed_request=HiringRequest(role="AI Engineer Intern", location=location))
+        return structured(schema, prompt, data, reasoning=reasoning)
+
+    monkeypatch.setattr(nodes, "_structured", stale_geography)
+    config = configuration()
+    run(graph, config, "AI Engineer Intern")
+    assert inspect_interrupt(graph, config)["parsed_so_far"]["country_code"] == "us"
+    finished = graph.invoke(Command(resume=answer), config)
+    assert (finished["parsed_request"].country_code, finished["parsed_request"].currency) == (country, currency)
+    assert finished["market_brief"].currency == currency
+    assert router.calls and all(f"/jobs/{country}/search/" in call.request.url.path for call in router.calls)
+    assert router.calls[0].request.url.params["where"] == location
+
+
+def test_intake_corrects_stale_model_geography_without_clarification(mock_graph, monkeypatch):
+    graph, _, router = mock_graph
+    structured = nodes._structured
+
+    def stale_geography(schema, prompt, data, *, reasoning=False):
+        if schema is IntakeAssessment:
+            return IntakeAssessment(parsed_request=HiringRequest(role="Data Analyst", location="Bangalore"), is_clear=True)
+        return structured(schema, prompt, data, reasoning=reasoning)
+
+    monkeypatch.setattr(nodes, "_structured", stale_geography)
+    config = configuration()
+    finished = run(graph, config)
+    assert inspect_interrupt(graph, config) is None
+    assert (finished["parsed_request"].country_code, finished["parsed_request"].currency) == ("in", "INR")
+    assert "/jobs/in/search/" in router.calls[0].request.url.path
+
+
+@pytest.mark.parametrize(("retry_location", "broadened"), [("India", True), ("Karnataka", False)])
+def test_retry_scope_is_reflected_in_summary_and_confidence(mock_graph, monkeypatch, retry_location, broadened):
+    graph, _, router = mock_graph
+    structured = nodes._structured
+
+    def broaden(schema, prompt, data, *, reasoning=False):
+        if schema is SearchPlan and data.get("retry") == 2:
+            return SearchPlan.model_validate(data["plan"]).model_copy(update={"location_query": retry_location})
+        return structured(schema, prompt, data, reasoning=reasoning)
+
+    def jobs(request):
+        size = 35 if request.url.params["max_days_old"] == "90" else 2
+        rows = [{"id": str(i), "title": "Data Analyst", "company": {"display_name": f"Employer {i}"},
+                 "location": {"display_name": "Bangalore"}, "salary_min": 600_000} for i in range(size)]
+        return httpx.Response(200, json={"count": size, "results": rows})
+
+    monkeypatch.setattr(nodes, "_structured", broaden)
+    router.get(host="api.adzuna.com").mock(side_effect=jobs)
+    state = run(graph, configuration())
+    metrics, brief = state["aggregated_metrics"], state["market_brief"]
+    assert state["retry_count"] == 2
+    assert state["search_plan"].location_query == ("" if broadened else retry_location)
+    assert metrics["location_broadened"] is broadened
+    ceiling = "Medium" if broadened else "High"
+    assert metrics["confidence_ceilings"]["demand"] == metrics["confidence_ceilings"]["compensation"] == ceiling
+    assert brief.insights[0].confidence == brief.insights[1].confidence == ceiling
+    assert ("national data" in brief.summary) is broadened
+    assert ("city-level postings were scarce" in brief.insights[0].finding) is broadened
 
 
 def test_plan_approval_applies_edits_before_api_call(mock_graph):
