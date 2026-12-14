@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, CircleAlert, Compass, LoaderCircle, Plus } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, CircleAlert, Compass, Info, LoaderCircle, Plus } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError, type PlanEdits, type RunOptions, type RunResponse, readPreferences, readRun, resumeRun, startRun } from './api'
 import { BriefView } from './BriefView'
@@ -227,6 +227,11 @@ export function App() {
               </span>
             </li>)}
           </ol>
+
+          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted" role="note">
+            <Info className="size-4 text-accent" />
+            <p>The backend is hosted on Render&apos;s free tier, so it may take up to a minute to wake up or the first request may fail—if so, wait a moment and try again.</p>
+          </div>
 
           {error && <div className="error-banner" role="alert">
             <CircleAlert /><p>{error}</p>
